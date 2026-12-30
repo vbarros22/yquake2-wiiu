@@ -50,7 +50,7 @@ This is a port of [Yamagi Quake II](https://github.com/yquake2/yquake2). It uses
 |---|:---:|---|
 | OpenGL 3.2 renderer (`gl3`) | ✅ | through gx2gl |
 | TV and GamePad | ✅ | the TV picture is mirrored to the GamePad, at the TV's resolution (720p or 1080p) |
-| Shader cache on the SD card | ✅ | the first run compiles shaders, later runs load them (`sd:/wiiu/gx2gl/shadercache/`) |
+| Shader cache on the SD card | ✅ | the first run compiles shaders, later runs load them (`sd:/wiiu/apps/yquake2/shadercache/`) |
 | Sound effects | ✅ | |
 | Music | ❔ | Ogg Vorbis tracks in `baseq2/music/` should play; the original CD audio isn't read |
 | Stencil shadows (`gl_shadows`), MSAA | 🚧 | |
