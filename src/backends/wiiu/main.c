@@ -34,6 +34,8 @@
 #include <whb/log_udp.h>
 #include <whb/proc.h>
 
+#include <gx2gl/shader_cache.h>
+
 #include "../../common/header/common.h"
 #include "wiiu.h"
 
@@ -47,6 +49,10 @@ main(int argc, char **argv)
 
 	mkdir(WIIU_DATADIR, 0755);
 	chdir(WIIU_DATADIR);
+
+	/* Compiled shaders live next to the game, not in gx2gl's shared
+	   folder: under Aroma every app reports the same title ID. */
+	GX2GL_SetShaderCacheDirectory(WIIU_DATADIR "/shadercache");
 	Sys_WiiU_OpenLog(WIIU_DATADIR "/yquake2.log");
 	Sys_WiiU_InitDebug();
 
