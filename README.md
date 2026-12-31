@@ -62,7 +62,8 @@ This is a port of [Yamagi Quake II](https://github.com/yquake2/yquake2). It uses
 |---|:---:|---|
 | GamePad buttons and sticks | ✅ | |
 | Pro Controller | ✅ | together with the GamePad: either one plays, and it can be connected while playing |
-| Wii Remote + Nunchuk, Classic Controller | ❔ | |
+| Wii Remote + Nunchuk | 🚧 | read natively, with pointer aiming (needs a Sensor Bar); being tested |
+| Classic Controller | ❔ | |
 | GamePad rumble, touch screen look | 🚧 | planned |
 | On-screen keyboard | 🚧 | planned (console commands, player name) |
 | HOME Menu, closing the game | ✅ | |
@@ -105,6 +106,26 @@ The image is shown on the TV and mirrored to the GamePad.
 | Right stick click | center view |
 | Left stick click | nothing (left free for Aroma's screenshot button) |
 | + | menu |
+
+### Wii Remote + Nunchuk
+
+| Button | Action |
+|---|---|
+| Nunchuk stick | move |
+| Pointer | aim: the view turns while you point away from the middle of the screen, faster towards the edges |
+| B (trigger) | fire |
+| A | jump |
+| Z | crouch |
+| C | use item |
+| D-pad left / right | previous / next weapon |
+| D-pad up / down | next / previous item |
+| 1 | inventory |
+| 2 | center view |
+| − | help computer |
+| + | menu |
+
+In the menus the D-pad moves, A confirms and B goes back. Pointer aiming needs a powered Sensor Bar. Tune it in the console:
+`wiiu_pointer_deadzone` (0.2), `wiiu_pointer_yawspeed` (220), `wiiu_pointer_pitchspeed` (150) and `wiiu_pointer_invert` (0).
 
 There is no "use" button in Quake II: doors, switches and lifts work when you walk into them, a few when you shoot them.
 In the menus, A confirms and B goes back. Change the bindings in Options → Gamepad; they are saved to `config.cfg`.

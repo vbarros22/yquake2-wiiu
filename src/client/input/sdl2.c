@@ -168,6 +168,313 @@ WIIU_IsExtraController(SDL_JoystickID id)
 	}
 	return false;
 }
+
+/* ------------------------------------------------------------------ */
+/* Wii Remote (+ Nunchuk), read natively through KPAD.
+
+   SDL's Wii U driver presents a Wii Remote as a plain gamepad: its
+   buttons land on the wrong functions and the IR pointer isn't read at
+   all. So Wii Remotes without an extension or with a Nunchuk are read
+   here instead, and SDL's copy of them is left closed. A Wii Remote
+   with a Classic Controller still goes through SDL like any gamepad.
+
+   Buttons become the same gamepad keys the GamePad uses, so the
+   bindings in Options -> Gamepad apply to both:
+     B (trigger)  fire              A           jump / confirm
+     Nunchuk Z    crouch            Nunchuk C   use item
+     D-pad L / R  prev / next weapon
+     D-pad U / D  next / prev item  1 inventory   2 center view
+     -            help computer     +           menu
+   In the menus the D-pad navigates, A confirms and B goes back.
+
+   The Nunchuk stick moves. The pointer turns the view while it is
+   aimed away from the middle of the screen, faster towards the edges,
+   like the Metroid Prime Trilogy. It needs a powered Sensor Bar. */
+
+#include <padscore/kpad.h>
+#include <padscore/wpad.h>
+
+#define WIIU_KPAD_CHANNELS 4
+
+typedef struct
+{
+	uint32_t mask;
+	int game_key;
+	int menu_key;
+} wiiu_wiimote_button_t;
+
+static const wiiu_wiimote_button_t wiiu_wiimote_buttons[] =
+{
+	{ WPAD_BUTTON_B,     K_TRIG_RIGHT,     K_BTN_EAST },
+	{ WPAD_BUTTON_A,     K_BTN_SOUTH,      K_BTN_SOUTH },
+	{ WPAD_BUTTON_Z,     K_BTN_EAST,       K_BTN_EAST },
+	{ WPAD_BUTTON_C,     K_BTN_NORTH,      K_BTN_NORTH },
+	{ WPAD_BUTTON_LEFT,  K_SHOULDER_LEFT,  K_DPAD_LEFT },
+	{ WPAD_BUTTON_RIGHT, K_SHOULDER_RIGHT, K_DPAD_RIGHT },
+	{ WPAD_BUTTON_UP,    K_DPAD_RIGHT,     K_DPAD_UP },
+	{ WPAD_BUTTON_DOWN,  K_DPAD_LEFT,      K_DPAD_DOWN },
+	{ WPAD_BUTTON_1,     K_BTN_WEST,       K_BTN_WEST },
+	{ WPAD_BUTTON_2,     K_STICK_RIGHT,    K_STICK_RIGHT },
+	{ WPAD_BUTTON_MINUS, K_BTN_BACK,       K_BTN_BACK },
+	{ WPAD_BUTTON_PLUS,  K_ESCAPE,         K_ESCAPE },
+};
+
+#define WIIU_WIIMOTE_BUTTON_COUNT \
+	(sizeof(wiiu_wiimote_buttons) / sizeof(wiiu_wiimote_buttons[0]))
+
+typedef struct
+{
+	qboolean active;          /* a Wii Remote handled here is connected */
+	qboolean dpd_enabled;     /* pointer turned on for this connection */
+	uint8_t extension;
+	uint32_t held;            /* buttons as last seen */
+	int sent_key[WIIU_WIIMOTE_BUTTON_COUNT];  /* key sent on press, 0 = up */
+	float stick_x, stick_y;   /* Nunchuk, -1..1, up is +y */
+	qboolean pointer_valid;
+	float pointer_x, pointer_y;  /* -1..1 from the middle, down is +y */
+} wiiu_wiimote_t;
+
+static wiiu_wiimote_t wiiu_wiimotes[WIIU_KPAD_CHANNELS];
+static qboolean wiiu_kpad_ready;
+
+static cvar_t *wiiu_pointer_deadzone;
+static cvar_t *wiiu_pointer_yawspeed;
+static cvar_t *wiiu_pointer_pitchspeed;
+static cvar_t *wiiu_pointer_invert;
+
+static qboolean
+WIIU_WiimoteHandledHere(uint8_t extension)
+{
+	return extension == WPAD_EXT_CORE || extension == WPAD_EXT_NUNCHUK ||
+		extension == WPAD_EXT_MPLUS || extension == WPAD_EXT_MPLUS_NUNCHUK;
+}
+
+static qboolean
+WIIU_WiimoteHasNunchuk(uint8_t extension)
+{
+	return extension == WPAD_EXT_NUNCHUK || extension == WPAD_EXT_MPLUS_NUNCHUK;
+}
+
+/* SDL's name for the joystick decides whether it is a Wii Remote that
+   is read here; those are not opened through SDL. */
+static qboolean
+WIIU_IsSdlWiimote(int device_index)
+{
+	const char *name = SDL_JoystickNameForIndex(device_index);
+	char lower[128];
+	size_t i;
+
+	if (!name)
+	{
+		return false;
+	}
+
+	for (i = 0; name[i] && i < sizeof(lower) - 1; i++)
+	{
+		lower[i] = (name[i] >= 'A' && name[i] <= 'Z') ? name[i] + 32 : name[i];
+	}
+	lower[i] = '\0';
+
+	if (strstr(lower, "classic") || strstr(lower, "pro"))
+	{
+		return false;
+	}
+
+	return strstr(lower, "remote") || strstr(lower, "mote") ||
+		strstr(lower, "nunchuk");
+}
+
+static void
+WIIU_WiimoteReleaseAll(wiiu_wiimote_t *w)
+{
+	for (size_t b = 0; b < WIIU_WIIMOTE_BUTTON_COUNT; b++)
+	{
+		if (w->sent_key[b])
+		{
+			Key_Event(w->sent_key[b], false, true);
+			w->sent_key[b] = 0;
+		}
+	}
+	w->held = 0;
+	w->stick_x = w->stick_y = 0.0f;
+	w->pointer_valid = false;
+}
+
+static void
+WIIU_WiimoteInit(void)
+{
+	wiiu_pointer_deadzone = Cvar_Get("wiiu_pointer_deadzone", "0.2", CVAR_ARCHIVE);
+	wiiu_pointer_yawspeed = Cvar_Get("wiiu_pointer_yawspeed", "220", CVAR_ARCHIVE);
+	wiiu_pointer_pitchspeed = Cvar_Get("wiiu_pointer_pitchspeed", "150", CVAR_ARCHIVE);
+	wiiu_pointer_invert = Cvar_Get("wiiu_pointer_invert", "0", CVAR_ARCHIVE);
+
+	if (!wiiu_kpad_ready)
+	{
+		/* SDL has usually set KPAD up already; this is harmless then. */
+		KPADInit();
+		WPADEnableURCC(TRUE);
+		memset(wiiu_wiimotes, 0, sizeof(wiiu_wiimotes));
+		wiiu_kpad_ready = true;
+		Com_Printf("Wii Remote + Nunchuk: read natively (pointer aiming).\n");
+	}
+}
+
+static void
+WIIU_WiimotePoll(void)
+{
+	const qboolean in_game = (cls.key_dest == key_game);
+
+	if (!wiiu_kpad_ready)
+	{
+		return;
+	}
+
+	for (int ch = 0; ch < WIIU_KPAD_CHANNELS; ch++)
+	{
+		wiiu_wiimote_t *w = &wiiu_wiimotes[ch];
+		KPADStatus status;
+		KPADError error = KPAD_ERROR_OK;
+
+		memset(&status, 0, sizeof(status));
+		uint32_t samples = KPADReadEx((KPADChan)ch, &status, 1, &error);
+
+		if (error == KPAD_ERROR_NO_SAMPLES || (samples == 0 && error == KPAD_ERROR_OK))
+		{
+			/* Nothing new this frame: keep the last state. */
+			continue;
+		}
+
+		if (error != KPAD_ERROR_OK || !WIIU_WiimoteHandledHere(status.extensionType))
+		{
+			/* Gone, or now a Classic/Pro that SDL reads. */
+			if (w->active)
+			{
+				WIIU_WiimoteReleaseAll(w);
+				w->active = false;
+				w->dpd_enabled = false;
+			}
+			continue;
+		}
+
+		if (!w->active || w->extension != status.extensionType)
+		{
+			WIIU_WiimoteReleaseAll(w);
+			w->active = true;
+			w->extension = status.extensionType;
+			Com_Printf("Wii Remote %d connected%s\n", ch + 1,
+				WIIU_WiimoteHasNunchuk(status.extensionType) ? " with a Nunchuk" : "");
+		}
+
+		if (!w->dpd_enabled)
+		{
+			KPADEnableDPD((KPADChan)ch);
+			w->dpd_enabled = true;
+		}
+
+		uint32_t held = status.hold;
+		if (WIIU_WiimoteHasNunchuk(status.extensionType))
+		{
+			held |= status.nunchuk.hold & (WPAD_BUTTON_Z | WPAD_BUTTON_C);
+			w->stick_x = status.nunchuk.stick.x;
+			w->stick_y = status.nunchuk.stick.y;
+		}
+		else
+		{
+			w->stick_x = w->stick_y = 0.0f;
+		}
+
+		/* Edges are worked out from the held buttons, so it doesn't
+		   matter that SDL reads KPAD too. */
+		for (size_t b = 0; b < WIIU_WIIMOTE_BUTTON_COUNT; b++)
+		{
+			const wiiu_wiimote_button_t *map = &wiiu_wiimote_buttons[b];
+			const qboolean now = (held & map->mask) != 0;
+
+			if (now && !w->sent_key[b])
+			{
+				w->sent_key[b] = in_game ? map->game_key : map->menu_key;
+				Key_Event(w->sent_key[b], true, true);
+			}
+			else if (!now && w->sent_key[b])
+			{
+				Key_Event(w->sent_key[b], false, true);
+				w->sent_key[b] = 0;
+			}
+		}
+		w->held = held;
+
+		w->pointer_valid = status.posValid > 0;
+		w->pointer_x = Q_clamp(status.pos.x, -1.0f, 1.0f);
+		w->pointer_y = Q_clamp(status.pos.y, -1.0f, 1.0f);
+	}
+}
+
+/* The strongest Nunchuk stick, in SDL axis units (down is +y). */
+static void
+WIIU_WiimoteStick(int *x, int *y)
+{
+	float best_x = 0.0f, best_y = 0.0f;
+
+	for (int ch = 0; ch < WIIU_KPAD_CHANNELS; ch++)
+	{
+		const wiiu_wiimote_t *w = &wiiu_wiimotes[ch];
+
+		if (w->active && (fabsf(w->stick_x) + fabsf(w->stick_y) > fabsf(best_x) + fabsf(best_y)))
+		{
+			best_x = w->stick_x;
+			best_y = w->stick_y;
+		}
+	}
+
+	*x = (int)(Q_clamp(best_x, -1.0f, 1.0f) * 32767.0f);
+	*y = (int)(Q_clamp(-best_y, -1.0f, 1.0f) * 32767.0f);
+}
+
+/* Turns the view while a pointer is aimed away from the middle. */
+static void
+WIIU_WiimoteAim(float frametime)
+{
+	const float dz = Q_clamp(wiiu_pointer_deadzone->value, 0.0f, 0.9f);
+
+	if (cls.key_dest != key_game)
+	{
+		return;
+	}
+
+	for (int ch = 0; ch < WIIU_KPAD_CHANNELS; ch++)
+	{
+		const wiiu_wiimote_t *w = &wiiu_wiimotes[ch];
+		float axis[2];
+
+		if (!w->active || !w->pointer_valid)
+		{
+			continue;
+		}
+
+		axis[0] = w->pointer_x;
+		axis[1] = w->pointer_y;
+
+		for (int i = 0; i < 2; i++)
+		{
+			const float a = fabsf(axis[i]);
+			/* 0 inside the dead zone, 1 at the edge, squared so that
+			   small offsets give fine control. */
+			float t = (a <= dz) ? 0.0f : (a - dz) / (1.0f - dz);
+			t = t * t;
+			axis[i] = (axis[i] < 0.0f) ? -t : t;
+		}
+
+		if (wiiu_pointer_invert->value)
+		{
+			axis[1] = -axis[1];
+		}
+
+		cl.viewangles[YAW] -= axis[0] * wiiu_pointer_yawspeed->value * frametime;
+		cl.viewangles[PITCH] += axis[1] * wiiu_pointer_pitchspeed->value * frametime;
+		/* One pointer is enough. */
+		break;
+	}
+}
 #endif
 
 #define HAPTIC_EFFECT_LIST_SIZE 16
@@ -877,6 +1184,10 @@ IN_Update(void)
 	static qboolean left_stick[4] = {false, false, false, false};   // left, right, up, down virtual keys
 
 	static int consoleKeyCode = 0;
+
+#ifdef __WIIU__
+	WIIU_WiimotePoll();
+#endif
 
 	/* Get and process an event */
 	while (SDL_PollEvent(&event))
@@ -1738,8 +2049,26 @@ IN_GamepadMove(usercmd_t *cmd)
 	}
 
 	// Joystick reading and processing
+#ifdef __WIIU__
+	{
+		/* A Nunchuk moves too: the stronger of the two sticks wins. */
+		int nx, ny;
+		WIIU_WiimoteStick(&nx, &ny);
+		if (abs(nx) + abs(ny) > abs(joystick_left_x) + abs(joystick_left_y))
+		{
+			joy.left.x = nx * normalize_sdl_axis;
+			joy.left.y = ny * normalize_sdl_axis;
+		}
+		else
+		{
+			joy.left.x = joystick_left_x * normalize_sdl_axis;
+			joy.left.y = joystick_left_y * normalize_sdl_axis;
+		}
+	}
+#else
 	joy.left.x = joystick_left_x * normalize_sdl_axis;
 	joy.left.y = joystick_left_y * normalize_sdl_axis;
+#endif
 	joy.right.x = joystick_right_x * normalize_sdl_axis;
 	joy.right.y = joystick_right_y * normalize_sdl_axis;
 
@@ -1897,6 +2226,10 @@ IN_Move(usercmd_t *cmd)
 	{
 		IN_GamepadMove(cmd);
 	}
+
+#ifdef __WIIU__
+	WIIU_WiimoteAim(cls.rframetime);
+#endif
 
 	if (gyro_enabled)
 	{
@@ -2865,6 +3198,13 @@ next_joy:
 				continue;
 			}
 
+			if (WIIU_IsSdlWiimote(j))
+			{
+				Com_Printf("Controller %d, '%s', is a Wii Remote: read natively.\n",
+					j + 1, SDL_JoystickNameForIndex(j));
+				continue;
+			}
+
 			SDL_GameController *extra = SDL_GameControllerOpen(j);
 			if (extra)
 			{
@@ -3034,6 +3374,9 @@ IN_Init(void)
 	SDL_StartTextInput();
 
 	IN_Controller_Init(false);
+#ifdef __WIIU__
+	WIIU_WiimoteInit();
+#endif
 
 	Com_Printf("------------------------------------\n\n");
 }
