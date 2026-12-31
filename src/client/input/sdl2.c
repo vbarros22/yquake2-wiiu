@@ -239,8 +239,9 @@ typedef struct
 static wiiu_wiimote_t wiiu_wiimotes[WIIU_KPAD_CHANNELS];
 static qboolean wiiu_kpad_ready;
 
-/* Pointer aiming, the same model and defaults as ioQuake3-U (cvars
-   named like its wiimote_pointer_* ones):
+/* Pointer aiming, the same model as ioQuake3-U (cvars named like its
+   wiimote_pointer_* ones), a little calmer by default (testers found
+   its 0.30 / 50 / 30 too sensitive):
    - fine aim: the view is offset by the pointer's position from the
      middle, recomputed every frame (centre -> edge = yawrange /
      pitchrange degrees), so pointing back at the middle always brings
@@ -330,10 +331,10 @@ void
 IN_WiiUResetDefaults(void)
 {
 	Cvar_Set("wiimote_pointer_deadzone", "0.12");
-	Cvar_Set("wiimote_pointer_sensitivity", "0.30");
+	Cvar_Set("wiimote_pointer_sensitivity", "0.20");
 	Cvar_Set("wiimote_pointer_maxdelta", "50");
-	Cvar_Set("wiimote_pointer_yawrange", "50");
-	Cvar_Set("wiimote_pointer_pitchrange", "30");
+	Cvar_Set("wiimote_pointer_yawrange", "40");
+	Cvar_Set("wiimote_pointer_pitchrange", "24");
 	Cvar_Set("wiimote_pointer_invert", "0");
 }
 
@@ -341,10 +342,10 @@ static void
 WIIU_WiimoteInit(void)
 {
 	wiiu_ptr_deadzone = Cvar_Get("wiimote_pointer_deadzone", "0.12", CVAR_ARCHIVE);
-	wiiu_ptr_sensitivity = Cvar_Get("wiimote_pointer_sensitivity", "0.30", CVAR_ARCHIVE);
+	wiiu_ptr_sensitivity = Cvar_Get("wiimote_pointer_sensitivity", "0.20", CVAR_ARCHIVE);
 	wiiu_ptr_maxdelta = Cvar_Get("wiimote_pointer_maxdelta", "50", CVAR_ARCHIVE);
-	wiiu_ptr_yawrange = Cvar_Get("wiimote_pointer_yawrange", "50", CVAR_ARCHIVE);
-	wiiu_ptr_pitchrange = Cvar_Get("wiimote_pointer_pitchrange", "30", CVAR_ARCHIVE);
+	wiiu_ptr_yawrange = Cvar_Get("wiimote_pointer_yawrange", "40", CVAR_ARCHIVE);
+	wiiu_ptr_pitchrange = Cvar_Get("wiimote_pointer_pitchrange", "24", CVAR_ARCHIVE);
 	wiiu_ptr_invert = Cvar_Get("wiimote_pointer_invert", "0", CVAR_ARCHIVE);
 
 	if (!wiiu_kpad_ready)

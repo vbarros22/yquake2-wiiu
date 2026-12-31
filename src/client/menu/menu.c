@@ -2047,6 +2047,10 @@ static menuslider_s s_joy_extra_yawspeed_slider;
 static menuslider_s s_joy_extra_pitchspeed_slider;
 static menuslider_s s_joy_ramp_time_slider;
 static menuslider_s s_joy_haptic_slider;
+#ifdef __WIIU__
+static menuslider_s s_wiimote_turn_slider;
+static menuslider_s s_wiimote_range_slider;
+#endif
 static menuaction_s s_joy_stickcfg_action;
 static menuaction_s s_joy_gyro_action;
 static menuaction_s s_joy_customize_buttons_action;
@@ -2107,6 +2111,15 @@ InvertJoyPitchFunc(void *unused)
 
 	Cvar_SetValue("joy_pitchspeed", s_joy_invertpitch_box.curvalue ? -v : v);
 }
+
+#ifdef __WIIU__
+static void
+WiimoteRangeFunc(void *unused)
+{
+	Cvar_SetValue("wiimote_pointer_pitchrange",
+		Cvar_VariableValue("wiimote_pointer_yawrange") * 0.6f);
+}
+#endif
 
 static void
 Joy_MenuInit(void)
@@ -2250,6 +2263,33 @@ Joy_MenuInit(void)
 		s_joy_haptic_slider.maxvalue = 2.0f;
 		Menu_AddItem(&s_joy_menu, (void *)&s_joy_haptic_slider);
 	}
+
+#ifdef __WIIU__
+	/* Wii Remote pointer: how fast the view turns near the edge, and
+	   how far pointing moves the view (up/down follows at 60%). */
+	s_wiimote_turn_slider.generic.type = MTYPE_SLIDER;
+	s_wiimote_turn_slider.generic.x = 0;
+	s_wiimote_turn_slider.generic.y = (y += 20);
+	s_wiimote_turn_slider.generic.name = "wii remote turn speed";
+	s_wiimote_turn_slider.cvar = "wiimote_pointer_sensitivity";
+	s_wiimote_turn_slider.minvalue = 0.05f;
+	s_wiimote_turn_slider.maxvalue = 0.5f;
+	s_wiimote_turn_slider.slidestep = 0.05f;
+	s_wiimote_turn_slider.printformat = "%.2f";
+	Menu_AddItem(&s_joy_menu, (void *)&s_wiimote_turn_slider);
+
+	s_wiimote_range_slider.generic.type = MTYPE_SLIDER;
+	s_wiimote_range_slider.generic.x = 0;
+	s_wiimote_range_slider.generic.y = (y += 10);
+	s_wiimote_range_slider.generic.name = "wii remote aim range";
+	s_wiimote_range_slider.generic.callback = WiimoteRangeFunc;
+	s_wiimote_range_slider.cvar = "wiimote_pointer_yawrange";
+	s_wiimote_range_slider.minvalue = 10.0f;
+	s_wiimote_range_slider.maxvalue = 60.0f;
+	s_wiimote_range_slider.slidestep = 5.0f;
+	s_wiimote_range_slider.printformat = "%.0f";
+	Menu_AddItem(&s_joy_menu, (void *)&s_wiimote_range_slider);
+#endif
 
 	s_joy_stickcfg_action.generic.type = MTYPE_ACTION;
 	s_joy_stickcfg_action.generic.x = 0;

@@ -126,17 +126,17 @@ The image is shown on the TV and mirrored to the GamePad.
 
 In the menus the D-pad or the Nunchuk stick moves, A confirms and B goes back. Pointer aiming needs a powered Sensor Bar.
 
-Aiming works like ioQuake3-U (Quake III for Wii U), with the same settings and defaults: the view is offset by where you point
-(the middle of the TV is straight ahead), and outside a small dead zone it also keeps turning, faster towards the edge. Tune it
-in the console:
+Aiming works like ioQuake3-U (Quake III for Wii U), with the same settings, a little calmer by default: the view is offset by where you point
+(the middle of the TV is straight ahead), and outside a small dead zone it also keeps turning, faster towards the edge. Options → Controls → Customize gamepad has "wii remote turn speed" and "wii remote aim range"
+sliders; all the settings are also in the console:
 
 | Setting | Default | What it does |
 |---|---|---|
 | `wiimote_pointer_deadzone` | 0.12 | how far from the middle (0 to 1) the view starts turning on its own |
-| `wiimote_pointer_sensitivity` | 0.30 | turning speed |
+| `wiimote_pointer_sensitivity` | 0.20 | turning speed |
 | `wiimote_pointer_maxdelta` | 50 | cap on the turning speed |
-| `wiimote_pointer_yawrange` | 50 | degrees the view is offset with the pointer at a side edge |
-| `wiimote_pointer_pitchrange` | 30 | the same, up and down |
+| `wiimote_pointer_yawrange` | 40 | degrees the view is offset with the pointer at a side edge |
+| `wiimote_pointer_pitchrange` | 24 | the same, up and down |
 | `wiimote_pointer_invert` | 0 | 1 inverts up and down |
 
 There is no "use" button in Quake II: doors, switches and lifts work when you walk into them, a few when you shoot them.
