@@ -232,6 +232,8 @@ typedef struct
 	float stick_x, stick_y;   /* Nunchuk, -1..1, up is +y */
 	qboolean pointer_valid;
 	float pointer_x, pointer_y;  /* -1..1 from the middle, down is +y */
+	int stick_key[4];         /* menu keys held by the Nunchuk stick, 0 = up */
+	int stick_repeat_at[4];   /* Sys_Milliseconds() of the next auto-repeat */
 } wiiu_wiimote_t;
 
 static wiiu_wiimote_t wiiu_wiimotes[WIIU_KPAD_CHANNELS];
@@ -248,11 +250,13 @@ static cvar_t *wiiu_ir_turnspeed;   /* degrees/second at the side edge */
 static cvar_t *wiiu_ir_pitchspeed;  /* degrees/second at the top/bottom edge */
 static cvar_t *wiiu_ir_smooth;      /* 0 = raw, 0.9 = very smooth */
 static cvar_t *wiiu_ir_invert;
+static cvar_t *wiiu_ir_reach;       /* pointer offset that counts as the edge */
 
 typedef struct
 {
-	qboolean valid;
-	float x, y;   /* smoothed pointer */
+	qboolean valid;   /* x, y hold a position */
+	qboolean lost;    /* the pointer has left the camera's view since */
+	float x, y;       /* smoothed pointer */
 } wiiu_aim_t;
 
 static wiiu_aim_t wiiu_aim[4];
@@ -310,6 +314,14 @@ WIIU_WiimoteReleaseAll(wiiu_wiimote_t *w)
 			w->sent_key[b] = 0;
 		}
 	}
+	for (int d = 0; d < 4; d++)
+	{
+		if (w->stick_key[d])
+		{
+			Key_Event(w->stick_key[d], false, true);
+			w->stick_key[d] = 0;
+		}
+	}
 	w->held = 0;
 	w->stick_x = w->stick_y = 0.0f;
 	w->pointer_valid = false;
@@ -325,6 +337,10 @@ WIIU_WiimoteInit(void)
 	wiiu_ir_pitchspeed = Cvar_Get("wiiu_ir_pitchspeed", "70", CVAR_ARCHIVE);
 	wiiu_ir_smooth = Cvar_Get("wiiu_ir_smooth", "0.5", CVAR_ARCHIVE);
 	wiiu_ir_invert = Cvar_Get("wiiu_ir_invert", "0", CVAR_ARCHIVE);
+	/* The pointer rarely reaches +-1: the Sensor Bar leaves the IR
+	   camera's view first. Treat this much as the edge, so a relaxed
+	   wrist reaches the turn zone. */
+	wiiu_ir_reach = Cvar_Get("wiiu_ir_reach", "0.6", CVAR_ARCHIVE);
 
 	if (!wiiu_kpad_ready)
 	{
@@ -421,6 +437,37 @@ WIIU_WiimotePoll(void)
 		}
 		w->held = held;
 
+		/* In the menus the Nunchuk stick works like the D-pad, with
+		   auto-repeat while it is held. */
+		{
+			static const int dir_key[4] = { K_DPAD_UP, K_DPAD_DOWN, K_DPAD_LEFT, K_DPAD_RIGHT };
+			const float amount[4] = { w->stick_y, -w->stick_y, -w->stick_x, w->stick_x };
+			const int now_ms = Sys_Milliseconds();
+
+			for (int d = 0; d < 4; d++)
+			{
+				const qboolean push = !in_game &&
+					(w->stick_key[d] ? amount[d] > 0.35f : amount[d] > 0.6f);
+
+				if (push && !w->stick_key[d])
+				{
+					w->stick_key[d] = dir_key[d];
+					w->stick_repeat_at[d] = now_ms + 400;
+					Key_Event(dir_key[d], true, true);
+				}
+				else if (push && now_ms >= w->stick_repeat_at[d])
+				{
+					w->stick_repeat_at[d] = now_ms + 120;
+					Key_Event(dir_key[d], true, true);
+				}
+				else if (!push && w->stick_key[d])
+				{
+					Key_Event(w->stick_key[d], false, true);
+					w->stick_key[d] = 0;
+				}
+			}
+		}
+
 		w->pointer_valid = status.posValid > 0;
 		w->pointer_x = Q_clamp(status.pos.x, -1.0f, 1.0f);
 		w->pointer_y = Q_clamp(status.pos.y, -1.0f, 1.0f);
@@ -455,6 +502,7 @@ WIIU_WiimoteAim(float frametime)
 {
 	const float zone = Q_clamp(wiiu_ir_turnzone->value, 0.0f, 0.95f);
 	const float keep = Q_clamp(wiiu_ir_smooth->value, 0.0f, 0.95f);
+	const float reach = Q_clamp(wiiu_ir_reach->value, 0.2f, 1.0f);
 	const float invert = wiiu_ir_invert->value ? -1.0f : 1.0f;
 	qboolean aimed = false;
 
@@ -462,28 +510,47 @@ WIIU_WiimoteAim(float frametime)
 	{
 		const wiiu_wiimote_t *w = &wiiu_wiimotes[ch];
 		wiiu_aim_t *a = &wiiu_aim[ch];
+		float x, y;
 
-		if (aimed || cls.key_dest != key_game || !w->active || !w->pointer_valid)
+		if (aimed || cls.key_dest != key_game || !w->active)
 		{
-			/* Picking the pointer up again must not jump the view. */
 			a->valid = false;
 			continue;
 		}
 
-		/* Light smoothing: the IR camera jitters a little. */
-		float x = w->pointer_x, y = w->pointer_y;
-		if (a->valid)
+		if (w->pointer_valid)
 		{
-			x = a->x * keep + x * (1.0f - keep);
-			y = a->y * keep + y * (1.0f - keep);
+			x = Q_clamp(w->pointer_x / reach, -1.0f, 1.0f);
+			y = Q_clamp(w->pointer_y / reach, -1.0f, 1.0f);
 
-			/* Layer 1: pointer movement moves the view, like a mouse. */
-			cl.viewangles[YAW] -= (x - a->x) * wiiu_ir_yawrange->value;
-			cl.viewangles[PITCH] += (y - a->y) * wiiu_ir_pitchrange->value * invert;
+			if (a->valid && !a->lost)
+			{
+				/* Light smoothing: the IR camera jitters a little. */
+				x = a->x * keep + x * (1.0f - keep);
+				y = a->y * keep + y * (1.0f - keep);
+
+				/* Layer 1: pointer movement moves the view, like a mouse. */
+				cl.viewangles[YAW] -= (x - a->x) * wiiu_ir_yawrange->value;
+				cl.viewangles[PITCH] += (y - a->y) * wiiu_ir_pitchrange->value * invert;
+			}
+			/* Coming back into view only re-seeds: no jump. */
+			a->valid = true;
+			a->lost = false;
+			a->x = x;
+			a->y = y;
 		}
-		a->valid = true;
-		a->x = x;
-		a->y = y;
+		else if (a->valid)
+		{
+			/* Pointed past the edge of the screen: keep turning the
+			   way it was going, as Metroid Prime does. */
+			a->lost = true;
+			x = a->x;
+			y = a->y;
+		}
+		else
+		{
+			continue;
+		}
 
 		/* Layer 2: beyond the turn zone the view keeps turning,
 		   from 0 at the zone to full speed at the edge. */

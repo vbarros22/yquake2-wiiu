@@ -124,10 +124,10 @@ The image is shown on the TV and mirrored to the GamePad.
 | − | help computer |
 | + | menu |
 
-In the menus the D-pad moves, A confirms and B goes back. Pointer aiming needs a powered Sensor Bar.
+In the menus the D-pad or the Nunchuk stick moves, A confirms and B goes back. Pointer aiming needs a powered Sensor Bar.
 
 Aiming works in two layers: moving the pointer moves the view directly, like a mouse, and while you point near the edge of the
-screen the view keeps turning. Tune it in the console:
+screen the view keeps turning. Pointing past the edge of the TV keeps it turning that way until the pointer comes back. Tune it in the console:
 
 | Setting | Default | What it does |
 |---|---|---|
@@ -138,6 +138,7 @@ screen the view keeps turning. Tune it in the console:
 | `wiiu_ir_pitchspeed` | 70 | the same, up and down |
 | `wiiu_ir_smooth` | 0.5 | smooths the pointer's jitter; 0 is raw |
 | `wiiu_ir_invert` | 0 | 1 inverts up and down |
+| `wiiu_ir_reach` | 0.6 | how far the pointer has to go to count as the edge; lower means less wrist movement |
 
 There is no "use" button in Quake II: doors, switches and lifts work when you walk into them, a few when you shoot them.
 In the menus, A confirms and B goes back. Change the bindings in Options → Gamepad; they are saved to `config.cfg`.
