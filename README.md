@@ -7,7 +7,7 @@
 This is a port of [Yamagi Quake II](https://github.com/yquake2/yquake2). It uses the game's OpenGL 3.2 renderer unchanged, drawing through
 [gx2gl](https://github.com/vbarros22/gx2gl), an OpenGL 3.3 implementation on top of the Wii U's GX2.
 
-> **Version 0.2.1** · tested on one real Wii U (Aroma) · you need your own copy of the game data
+> **Version 0.3.0** · tested on one real Wii U (Aroma) · you need your own copy of the game data
 >
 > Made with supervised AI; every ✅ below was checked by a person on a physical console. [How it was made ↓](#how-this-port-was-made)
 
@@ -62,7 +62,7 @@ This is a port of [Yamagi Quake II](https://github.com/yquake2/yquake2). It uses
 |---|:---:|---|
 | GamePad buttons and sticks | ✅ | |
 | Pro Controller | ✅ | together with the GamePad: either one plays, and it can be connected while playing |
-| Wii Remote + Nunchuk | 🚧 | read natively, with pointer aiming (needs a Sensor Bar); being tested |
+| Wii Remote + Nunchuk | ✅ | free aim with the pointer, as in Wii shooters (needs a Sensor Bar) |
 | Classic Controller | ❔ | |
 | GamePad rumble, touch screen look | 🚧 | planned |
 | On-screen keyboard | 🚧 | planned (console commands, player name) |
