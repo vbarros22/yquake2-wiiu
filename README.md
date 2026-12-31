@@ -126,18 +126,18 @@ The image is shown on the TV and mirrored to the GamePad.
 
 In the menus the D-pad or the Nunchuk stick moves, A confirms and B goes back. Pointer aiming needs a powered Sensor Bar.
 
-Aiming works in two layers: moving the pointer moves the view directly, like a mouse, and while you point near the edge of the
-screen the view keeps turning. Pointing past the edge of the TV keeps it turning that way until the pointer comes back. Tune it in the console:
+Sideways, moving the pointer turns the view like a mouse, and pointing near the edge of the screen keeps it turning; pointing
+past the edge keeps it turning for half a second more. Up and down follow the pointer directly: point at the middle of the TV to
+look straight ahead, so the view can't run off to the floor or the sky. Tune it in the console:
 
 | Setting | Default | What it does |
 |---|---|---|
 | `wiiu_ir_yawrange` | 32 | degrees the view moves when the pointer goes from the middle to a side edge |
-| `wiiu_ir_pitchrange` | 22 | the same, up and down |
 | `wiiu_ir_turnzone` | 0.55 | how far from the middle (0 to 1) the view starts turning on its own |
 | `wiiu_ir_turnspeed` | 130 | turning speed at the side edge, degrees per second |
-| `wiiu_ir_pitchspeed` | 70 | the same, up and down |
 | `wiiu_ir_smooth` | 0.5 | smooths the pointer's jitter; 0 is raw |
 | `wiiu_ir_invert` | 0 | 1 inverts up and down |
+| `wiiu_ir_pitchmax` | 50 | up and down follow the pointer: degrees the view looks up or down with the pointer at the top or bottom |
 | `wiiu_ir_reach` | 0.7 | how far the pointer has to go to count as the edge; lower means less wrist movement |
 
 There is no "use" button in Quake II: doors, switches and lifts work when you walk into them, a few when you shoot them.

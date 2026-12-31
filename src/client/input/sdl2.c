@@ -244,18 +244,18 @@ static qboolean wiiu_kpad_ready;
    it points beyond the turn zone the view keeps turning, faster
    towards the edge. */
 static cvar_t *wiiu_ir_yawrange;    /* degrees for pointer centre -> side edge */
-static cvar_t *wiiu_ir_pitchrange;  /* degrees for centre -> top/bottom edge */
 static cvar_t *wiiu_ir_turnzone;    /* how far out (0..1) turning starts */
 static cvar_t *wiiu_ir_turnspeed;   /* degrees/second at the side edge */
-static cvar_t *wiiu_ir_pitchspeed;  /* degrees/second at the top/bottom edge */
 static cvar_t *wiiu_ir_smooth;      /* 0 = raw, 0.9 = very smooth */
 static cvar_t *wiiu_ir_invert;
 static cvar_t *wiiu_ir_reach;       /* pointer offset that counts as the edge */
+static cvar_t *wiiu_ir_pitchmax;    /* degrees up/down with the pointer at the top/bottom */
 
 typedef struct
 {
 	qboolean valid;   /* x, y hold a position */
 	qboolean lost;    /* the pointer has left the camera's view since */
+	float lost_for;   /* seconds since then */
 	float x, y;       /* smoothed pointer */
 } wiiu_aim_t;
 
@@ -327,44 +327,42 @@ WIIU_WiimoteReleaseAll(wiiu_wiimote_t *w)
 	w->pointer_valid = false;
 }
 
-/* Pointer defaults. With reach 0.7, centre -> edge of the reachable
-   area moves the view about 32 / 0.7 = 46 degrees. */
+/* Pointer defaults. Sideways, with reach 0.7, centre -> edge of the
+   reachable area turns the view about 32 / 0.7 = 46 degrees. Up and
+   down follow the pointer: centre is level, the edge is pitchmax. */
 #define WIIU_IR_YAWRANGE   "32"
-#define WIIU_IR_PITCHRANGE "22"
 #define WIIU_IR_TURNZONE   "0.55"
 #define WIIU_IR_TURNSPEED  "130"
-#define WIIU_IR_PITCHSPEED "70"
 #define WIIU_IR_SMOOTH     "0.5"
 #define WIIU_IR_REACH      "0.7"
+#define WIIU_IR_PITCHMAX   "50"
 
 /* Options -> Controls -> Reset defaults. */
 void
 IN_WiiUResetDefaults(void)
 {
 	Cvar_Set("wiiu_ir_yawrange", WIIU_IR_YAWRANGE);
-	Cvar_Set("wiiu_ir_pitchrange", WIIU_IR_PITCHRANGE);
 	Cvar_Set("wiiu_ir_turnzone", WIIU_IR_TURNZONE);
 	Cvar_Set("wiiu_ir_turnspeed", WIIU_IR_TURNSPEED);
-	Cvar_Set("wiiu_ir_pitchspeed", WIIU_IR_PITCHSPEED);
 	Cvar_Set("wiiu_ir_smooth", WIIU_IR_SMOOTH);
 	Cvar_Set("wiiu_ir_invert", "0");
 	Cvar_Set("wiiu_ir_reach", WIIU_IR_REACH);
+	Cvar_Set("wiiu_ir_pitchmax", WIIU_IR_PITCHMAX);
 }
 
 static void
 WIIU_WiimoteInit(void)
 {
 	wiiu_ir_yawrange = Cvar_Get("wiiu_ir_yawrange", WIIU_IR_YAWRANGE, CVAR_ARCHIVE);
-	wiiu_ir_pitchrange = Cvar_Get("wiiu_ir_pitchrange", WIIU_IR_PITCHRANGE, CVAR_ARCHIVE);
 	wiiu_ir_turnzone = Cvar_Get("wiiu_ir_turnzone", WIIU_IR_TURNZONE, CVAR_ARCHIVE);
 	wiiu_ir_turnspeed = Cvar_Get("wiiu_ir_turnspeed", WIIU_IR_TURNSPEED, CVAR_ARCHIVE);
-	wiiu_ir_pitchspeed = Cvar_Get("wiiu_ir_pitchspeed", WIIU_IR_PITCHSPEED, CVAR_ARCHIVE);
 	wiiu_ir_smooth = Cvar_Get("wiiu_ir_smooth", WIIU_IR_SMOOTH, CVAR_ARCHIVE);
 	wiiu_ir_invert = Cvar_Get("wiiu_ir_invert", "0", CVAR_ARCHIVE);
 	/* The pointer rarely reaches +-1: the Sensor Bar leaves the IR
 	   camera's view first. Treat this much as the edge, so a relaxed
 	   wrist reaches the turn zone. */
 	wiiu_ir_reach = Cvar_Get("wiiu_ir_reach", WIIU_IR_REACH, CVAR_ARCHIVE);
+	wiiu_ir_pitchmax = Cvar_Get("wiiu_ir_pitchmax", WIIU_IR_PITCHMAX, CVAR_ARCHIVE);
 
 	if (!wiiu_kpad_ready)
 	{
@@ -524,9 +522,17 @@ WIIU_WiimoteStick(int *x, int *y)
 static void
 WIIU_WiimoteAim(float frametime)
 {
+	/* How long the view may keep turning after the pointer left the
+	   camera's view, and the largest pointer jump per frame that is
+	   taken as real movement: the IR camera sometimes jumps when it
+	   switches between the Sensor Bar's two lights. */
+	const float lost_turn_time = 0.5f;
+	const float max_step = 0.15f;
+
 	const float zone = Q_clamp(wiiu_ir_turnzone->value, 0.0f, 0.95f);
 	const float keep = Q_clamp(wiiu_ir_smooth->value, 0.0f, 0.95f);
 	const float reach = Q_clamp(wiiu_ir_reach->value, 0.2f, 1.0f);
+	const float pitchmax = Q_clamp(wiiu_ir_pitchmax->value, 10.0f, 85.0f);
 	const float invert = wiiu_ir_invert->value ? -1.0f : 1.0f;
 	qboolean aimed = false;
 
@@ -549,26 +555,30 @@ WIIU_WiimoteAim(float frametime)
 
 			if (a->valid && !a->lost)
 			{
-				/* Light smoothing: the IR camera jitters a little. */
+				/* Ignore single-frame jumps, then smooth the jitter. */
+				x = a->x + Q_clamp(x - a->x, -max_step, max_step);
+				y = a->y + Q_clamp(y - a->y, -max_step, max_step);
 				x = a->x * keep + x * (1.0f - keep);
 				y = a->y * keep + y * (1.0f - keep);
 
-				/* Layer 1: pointer movement moves the view, like a mouse. */
+				/* Sideways, pointer movement turns the view like a mouse. */
 				cl.viewangles[YAW] -= (x - a->x) * wiiu_ir_yawrange->value;
-				cl.viewangles[PITCH] += (y - a->y) * wiiu_ir_pitchrange->value * invert;
 			}
-			/* Coming back into view only re-seeds: no jump. */
+			/* Coming back into view only re-seeds sideways: no jump. */
 			a->valid = true;
 			a->lost = false;
+			a->lost_for = 0.0f;
 			a->x = x;
 			a->y = y;
 		}
 		else if (a->valid)
 		{
-			/* Pointed past the edge of the screen: keep turning the
-			   way it was going, as Metroid Prime does. */
+			/* Pointed past the edge of the TV: keep turning sideways the
+			   way it was going for a moment, then stop, so a fast swing
+			   doesn't spin the view away. */
 			a->lost = true;
-			x = a->x;
+			a->lost_for += frametime;
+			x = (a->lost_for < lost_turn_time) ? a->x : 0.0f;
 			y = a->y;
 		}
 		else
@@ -576,15 +586,24 @@ WIIU_WiimoteAim(float frametime)
 			continue;
 		}
 
-		/* Layer 2: beyond the turn zone the view keeps turning,
+		/* Up and down follow the pointer directly: centre is level,
+		   top and bottom are pitchmax degrees. The view eases there, so
+		   it never runs off to the floor or the sky, and coming back
+		   from off-screen doesn't jump. */
+		if (!a->lost || a->lost_for < lost_turn_time)
+		{
+			/* (Not while the pointer is long gone: the GamePad's stick
+			   must still be able to look up and down then.) */
+			const float target = y * pitchmax * invert;
+			const float ease = Q_clamp(frametime * 12.0f, 0.0f, 1.0f);
+			cl.viewangles[PITCH] += (target - cl.viewangles[PITCH]) * ease;
+		}
+
+		/* Beyond the turn zone the view keeps turning sideways,
 		   from 0 at the zone to full speed at the edge. */
 		float tx = (fabsf(x) <= zone) ? 0.0f : (fabsf(x) - zone) / (1.0f - zone);
-		float ty = (fabsf(y) <= zone) ? 0.0f : (fabsf(y) - zone) / (1.0f - zone);
 		tx = (x < 0.0f) ? -tx : tx;
-		ty = (y < 0.0f) ? -ty : ty;
-
 		cl.viewangles[YAW] -= tx * wiiu_ir_turnspeed->value * frametime;
-		cl.viewangles[PITCH] += ty * wiiu_ir_pitchspeed->value * frametime * invert;
 
 		aimed = true;
 	}
