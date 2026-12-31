@@ -130,7 +130,7 @@ There are two ways to aim, chosen with "wii remote aim" in Options → Controls 
 
 - **free aim** (default), as in most Wii shooters: the crosshair follows the pointer and your shots go where it is, while the
   camera stays put. The camera only turns while the crosshair is near the edge of the screen, faster further out.
-- **move camera**, as in ioQuake3-U (Quake III for Wii U): the view itself follows the pointer, and outside a small dead zone
+- **move camera**, as in [ioQuake3-U](https://github.com/Mayo1970/ioQuake3-U) (Quake III for Wii U): the view itself follows the pointer, and outside a small dead zone
   it keeps turning.
 
 The same menu has "wii remote turn speed" (both modes) and "wii remote camera range" (move camera only). All the settings are
@@ -194,6 +194,7 @@ logs, and fixes went in only after a log showed the cause.
   [README.yquake2.md](README.yquake2.md).
 - [devkitPro / wut](https://github.com/devkitPro/wut), [SDL2 for the Wii U](https://github.com/devkitPro/SDL),
   [gx2gl](https://github.com/vbarros22/gx2gl) and [CafeGLSL](https://github.com/vbarros22/CafeGLSL).
+- [ioQuake3-U](https://github.com/Mayo1970/ioQuake3-U) by Mayo1970: the reference for the Wii Remote pointer aiming.
 - Wii U port by vbarros22.
 
 GPL version 2, like Yamagi Quake II: see [LICENSE](LICENSE). Quake II's game data is not included and is not free: you need your own copy.
