@@ -87,6 +87,24 @@ void GL3_SwapWindow(void)
 			st.clears, st.clear_us / 1000, st.other_calls, st.other_us / 1000,
 			st.finish_us / 1000, st.vsync_us / 1000);
 		Sys_WiiU_LogRaw(line);
+
+		/* Where the time went: the slowest single GL call, and the
+		   slowest texture upload with its size and GL formats. */
+		if (st.slowest_us >= 5000 && st.slowest_call)
+		{
+			snprintf(line, sizeof(line), "    slowest GL call: %ums in %s\n",
+				st.slowest_us / 1000, st.slowest_call);
+			Sys_WiiU_LogRaw(line);
+		}
+		if (st.slowest_upload_us >= 5000)
+		{
+			snprintf(line, sizeof(line),
+				"    slowest texture upload: %ums, %ux%u internal 0x%X from 0x%X/0x%X\n",
+				st.slowest_upload_us / 1000, st.slowest_upload_width,
+				st.slowest_upload_height, st.slowest_upload_internal,
+				st.slowest_upload_src_format, st.slowest_upload_src_type);
+			Sys_WiiU_LogRaw(line);
+		}
 		reported_slow++;
 
 		if (baseline)
