@@ -247,6 +247,11 @@ CL_PredictMovement(void)
 		{
 			cl.predicted_angles[i] = cl.viewangles[i] + SHORT2ANGLE(
 					cl.frame.playerstate.pmove.delta_angles[i]);
+#ifdef __WIIU__
+			/* Same as the predicted path: these are the aim angles;
+			   the camera takes the free-aim offset back out. */
+			cl.predicted_angles[i] += wiiu_aim_delta[i];
+#endif
 		}
 
 		return;

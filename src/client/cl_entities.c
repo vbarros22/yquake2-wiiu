@@ -779,6 +779,11 @@ CL_CalcViewValues(void)
 		for (i = 0; i < 3; i++)
 		{
 			cl.refdef.viewangles[i] = cl.predicted_angles[i];
+#ifdef __WIIU__
+			/* The player aims through the free-aim crosshair; the
+			   camera stays where cl.viewangles points. */
+			cl.refdef.viewangles[i] -= wiiu_aim_delta[i];
+#endif
 		}
 	}
 	else

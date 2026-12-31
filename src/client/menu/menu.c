@@ -2048,6 +2048,7 @@ static menuslider_s s_joy_extra_pitchspeed_slider;
 static menuslider_s s_joy_ramp_time_slider;
 static menuslider_s s_joy_haptic_slider;
 #ifdef __WIIU__
+static menulist_s s_wiimote_mode_box;
 static menuslider_s s_wiimote_turn_slider;
 static menuslider_s s_wiimote_range_slider;
 #endif
@@ -2113,6 +2114,12 @@ InvertJoyPitchFunc(void *unused)
 }
 
 #ifdef __WIIU__
+static void
+WiimoteModeFunc(void *unused)
+{
+	Cvar_SetValue("wiimote_pointer_mode", s_wiimote_mode_box.curvalue == 0);
+}
+
 static void
 WiimoteRangeFunc(void *unused)
 {
@@ -2267,9 +2274,22 @@ Joy_MenuInit(void)
 #ifdef __WIIU__
 	/* Wii Remote pointer: how fast the view turns near the edge, and
 	   how far pointing moves the view (up/down follows at 60%). */
+	{
+		static const char *wiimote_mode_names[] = { "free aim", "move camera", 0 };
+
+		s_wiimote_mode_box.generic.type = MTYPE_SPINCONTROL;
+		s_wiimote_mode_box.generic.x = 0;
+		s_wiimote_mode_box.generic.y = (y += 20);
+		s_wiimote_mode_box.generic.name = "wii remote aim";
+		s_wiimote_mode_box.generic.callback = WiimoteModeFunc;
+		s_wiimote_mode_box.itemnames = wiimote_mode_names;
+		s_wiimote_mode_box.curvalue = Cvar_VariableValue("wiimote_pointer_mode") ? 0 : 1;
+		Menu_AddItem(&s_joy_menu, (void *)&s_wiimote_mode_box);
+	}
+
 	s_wiimote_turn_slider.generic.type = MTYPE_SLIDER;
 	s_wiimote_turn_slider.generic.x = 0;
-	s_wiimote_turn_slider.generic.y = (y += 20);
+	s_wiimote_turn_slider.generic.y = (y += 10);
 	s_wiimote_turn_slider.generic.name = "wii remote turn speed";
 	s_wiimote_turn_slider.cvar = "wiimote_pointer_sensitivity";
 	s_wiimote_turn_slider.minvalue = 0.05f;
@@ -2281,7 +2301,7 @@ Joy_MenuInit(void)
 	s_wiimote_range_slider.generic.type = MTYPE_SLIDER;
 	s_wiimote_range_slider.generic.x = 0;
 	s_wiimote_range_slider.generic.y = (y += 10);
-	s_wiimote_range_slider.generic.name = "wii remote aim range";
+	s_wiimote_range_slider.generic.name = "wii remote camera range";
 	s_wiimote_range_slider.generic.callback = WiimoteRangeFunc;
 	s_wiimote_range_slider.cvar = "wiimote_pointer_yawrange";
 	s_wiimote_range_slider.minvalue = 10.0f;

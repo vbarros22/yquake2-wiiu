@@ -126,9 +126,15 @@ The image is shown on the TV and mirrored to the GamePad.
 
 In the menus the D-pad or the Nunchuk stick moves, A confirms and B goes back. Pointer aiming needs a powered Sensor Bar.
 
-Aiming works like ioQuake3-U (Quake III for Wii U), with the same settings, a little calmer by default: the view is offset by where you point
-(the middle of the TV is straight ahead), and outside a small dead zone it also keeps turning, faster towards the edge. Options → Controls → Customize gamepad has "wii remote turn speed" and "wii remote aim range"
-sliders; all the settings are also in the console:
+There are two ways to aim, chosen with "wii remote aim" in Options → Controls → Customize gamepad:
+
+- **free aim** (default), as in most Wii shooters: the crosshair follows the pointer and your shots go where it is, while the
+  camera stays put. The camera only turns while the crosshair is near the edge of the screen, faster further out.
+- **move camera**, as in ioQuake3-U (Quake III for Wii U): the view itself follows the pointer, and outside a small dead zone
+  it keeps turning.
+
+The same menu has "wii remote turn speed" (both modes) and "wii remote camera range" (move camera only). All the settings are
+also in the console:
 
 | Setting | Default | What it does |
 |---|---|---|
@@ -138,6 +144,9 @@ sliders; all the settings are also in the console:
 | `wiimote_pointer_yawrange` | 40 | degrees the view is offset with the pointer at a side edge |
 | `wiimote_pointer_pitchrange` | 24 | the same, up and down |
 | `wiimote_pointer_invert` | 0 | 1 inverts up and down |
+| `wiimote_pointer_mode` | 1 | 1 free aim, 0 move camera |
+| `wiimote_freeaim_box` | 0.6 | free aim: how far from the middle (0 to 1) the crosshair can go before the camera turns |
+| `wiimote_freeaim_reach` | 0.85 | free aim: pointer offset that puts the crosshair at the screen's edge |
 
 There is no "use" button in Quake II: doors, switches and lifts work when you walk into them, a few when you shoot them.
 In the menus, A confirms and B goes back. Change the bindings in Options → Gamepad; they are saved to `config.cfg`.

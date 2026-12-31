@@ -631,9 +631,16 @@ CL_RefreshCmd(void)
 	// Clamp angels for prediction
 	CL_ClampPitch();
 
+#ifdef __WIIU__
+	/* Free aim: shoot where the crosshair is, not where the camera looks. */
+	cmd->angles[0] = ANGLE2SHORT(cl.viewangles[0] + wiiu_aim_delta[0]);
+	cmd->angles[1] = ANGLE2SHORT(cl.viewangles[1] + wiiu_aim_delta[1]);
+	cmd->angles[2] = ANGLE2SHORT(cl.viewangles[2] + wiiu_aim_delta[2]);
+#else
 	cmd->angles[0] = ANGLE2SHORT(cl.viewangles[0]);
 	cmd->angles[1] = ANGLE2SHORT(cl.viewangles[1]);
 	cmd->angles[2] = ANGLE2SHORT(cl.viewangles[2]);
+#endif
 
 	// Update time for prediction
 	ms = (int)(cls.nframetime * 1000.0f);

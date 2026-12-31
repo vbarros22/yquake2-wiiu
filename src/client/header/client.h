@@ -187,6 +187,16 @@ typedef struct
 
 extern	client_state_t	cl;
 
+#ifdef __WIIU__
+/* Wii Remote free aim (input/sdl2.c): the crosshair follows the
+   pointer and shots go through it, while the camera stays put.
+   wiiu_aim_delta is aim minus camera angles (pitch, yaw, roll);
+   wiiu_reticle is the crosshair's offset from the middle of the view,
+   -1..1 of half its width/height, down is +y. */
+extern vec3_t wiiu_aim_delta;
+extern float wiiu_reticle[2];
+#endif
+
 /* the client_static_t structure is persistant through
    an arbitrary number of server connections */
 typedef enum

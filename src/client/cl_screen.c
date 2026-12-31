@@ -1885,9 +1885,18 @@ SCR_DrawCrosshair(void)
 	color[1] = crosshair_color_g->value;
 	color[2] = crosshair_color_b->value;
 
+#ifdef __WIIU__
+	/* Wii Remote free aim moves the crosshair with the pointer. */
+	Draw_PicScaledCol(scr_vrect.x + (scr_vrect.width - crosshair_width * scale) / 2
+				+ (int)(wiiu_reticle[0] * scr_vrect.width / 2),
+			scr_vrect.y + (scr_vrect.height - crosshair_height * scale) / 2
+				+ (int)(wiiu_reticle[1] * scr_vrect.height / 2),
+			crosshair_pic, scale, color);
+#else
 	Draw_PicScaledCol(scr_vrect.x + (scr_vrect.width - crosshair_width * scale) / 2,
 			scr_vrect.y + (scr_vrect.height - crosshair_height * scale) / 2,
 			crosshair_pic, scale, color);
+#endif
 }
 
 float

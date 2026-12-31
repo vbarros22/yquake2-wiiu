@@ -260,6 +260,18 @@ static cvar_t *wiiu_ptr_invert;
 /* The fine-aim offset currently added to cl.viewangles. */
 static float wiiu_aim_offset[2];
 
+/* Free aim (wiimote_pointer_mode 1, the default), as in most Wii
+   shooters: the crosshair follows the pointer over a still camera and
+   shots go through it. The camera turns only while the crosshair is
+   outside a box in the middle of the screen, faster further out. */
+static cvar_t *wiiu_ptr_mode;
+static cvar_t *wiiu_freeaim_box;    /* half-size of the box, 0..1 */
+static cvar_t *wiiu_freeaim_reach;  /* pointer offset that reaches the screen edge */
+
+vec3_t wiiu_aim_delta;
+float wiiu_reticle[2];
+static qboolean wiiu_reticle_valid;
+
 static qboolean
 WIIU_WiimoteHandledHere(uint8_t extension)
 {
@@ -336,6 +348,9 @@ IN_WiiUResetDefaults(void)
 	Cvar_Set("wiimote_pointer_yawrange", "40");
 	Cvar_Set("wiimote_pointer_pitchrange", "24");
 	Cvar_Set("wiimote_pointer_invert", "0");
+	Cvar_Set("wiimote_pointer_mode", "1");
+	Cvar_Set("wiimote_freeaim_box", "0.6");
+	Cvar_Set("wiimote_freeaim_reach", "0.85");
 }
 
 static void
@@ -347,6 +362,9 @@ WIIU_WiimoteInit(void)
 	wiiu_ptr_yawrange = Cvar_Get("wiimote_pointer_yawrange", "40", CVAR_ARCHIVE);
 	wiiu_ptr_pitchrange = Cvar_Get("wiimote_pointer_pitchrange", "24", CVAR_ARCHIVE);
 	wiiu_ptr_invert = Cvar_Get("wiimote_pointer_invert", "0", CVAR_ARCHIVE);
+	wiiu_ptr_mode = Cvar_Get("wiimote_pointer_mode", "1", CVAR_ARCHIVE);
+	wiiu_freeaim_box = Cvar_Get("wiimote_freeaim_box", "0.6", CVAR_ARCHIVE);
+	wiiu_freeaim_reach = Cvar_Get("wiimote_freeaim_reach", "0.85", CVAR_ARCHIVE);
 
 	if (!wiiu_kpad_ready)
 	{
@@ -503,9 +521,120 @@ WIIU_WiimoteStick(int *x, int *y)
 
 /* Moves the view with the pointer, and keeps turning it while the
    pointer is beyond the turn zone. */
+static float
+WIIU_Norm180(float a)
+{
+	while (a > 180.0f) a -= 360.0f;
+	while (a < -180.0f) a += 360.0f;
+	return a;
+}
+
+static void
+WIIU_FreeAim(float frametime)
+{
+	const wiiu_wiimote_t *w = NULL;
+
+	if (cls.key_dest == key_game)
+	{
+		for (int ch = 0; ch < WIIU_KPAD_CHANNELS; ch++)
+		{
+			if (wiiu_wiimotes[ch].active && wiiu_wiimotes[ch].pointer_valid)
+			{
+				w = &wiiu_wiimotes[ch];
+				break;
+			}
+		}
+	}
+
+	if (!w)
+	{
+		/* No pointer: aim and crosshair go back to the middle. */
+		VectorClear(wiiu_aim_delta);
+		wiiu_reticle[0] = wiiu_reticle[1] = 0.0f;
+		wiiu_reticle_valid = false;
+		return;
+	}
+
+	/* Free aim is useless without a crosshair. */
+	if (!Cvar_VariableValue("crosshair"))
+	{
+		Cvar_Set("crosshair", "1");
+	}
+
+	const float reach = Q_clamp(wiiu_freeaim_reach->value, 0.2f, 1.0f);
+	float rx = Q_clamp(w->pointer_x / reach, -1.0f, 1.0f);
+	float ry = Q_clamp(w->pointer_y / reach, -1.0f, 1.0f);
+
+	if (wiiu_reticle_valid)
+	{
+		/* Light smoothing: the IR camera jitters a little. */
+		rx = wiiu_reticle[0] * 0.35f + rx * 0.65f;
+		ry = wiiu_reticle[1] * 0.35f + ry * 0.65f;
+	}
+	wiiu_reticle[0] = rx;
+	wiiu_reticle[1] = ry;
+	wiiu_reticle_valid = true;
+
+	/* Outside the box the camera turns, from 0 at its edge to full
+	   speed at the screen's edge. "wii remote turn speed" 0.20 is
+	   150 degrees per second sideways; up and down turn at 60%. */
+	{
+		const float box = Q_clamp(wiiu_freeaim_box->value, 0.0f, 0.95f);
+		const float speed = wiiu_ptr_sensitivity->value * 750.0f;
+		const float invert = wiiu_ptr_invert->value ? -1.0f : 1.0f;
+		float tx = (fabsf(rx) <= box) ? 0.0f : (fabsf(rx) - box) / (1.0f - box);
+		float ty = (fabsf(ry) <= box) ? 0.0f : (fabsf(ry) - box) / (1.0f - box);
+
+		tx = (rx < 0.0f) ? -tx : tx;
+		ty = (ry < 0.0f) ? -ty : ty;
+		cl.viewangles[YAW] -= tx * speed * frametime;
+		cl.viewangles[PITCH] += ty * speed * 0.6f * frametime * invert;
+	}
+
+	/* Aim through the crosshair: the ray from the camera through that
+	   point of the screen, using the field of view drawn last frame. */
+	{
+		const float fov_x = (cl.refdef.fov_x > 1.0f) ? cl.refdef.fov_x : 90.0f;
+		const float fov_y = (cl.refdef.fov_y > 1.0f) ? cl.refdef.fov_y : 73.7f;
+		const float tx = rx * tanf(fov_x * (float)M_PI / 360.0f);
+		const float ty = ry * tanf(fov_y * (float)M_PI / 360.0f);
+		vec3_t base, forward, right, up, dir, aim;
+
+		VectorCopy(cl.viewangles, base);
+		base[ROLL] = 0.0f;
+		AngleVectors(base, forward, right, up);
+
+		for (int i = 0; i < 3; i++)
+		{
+			dir[i] = forward[i] + right[i] * tx - up[i] * ty;
+		}
+		AngleVectors2(dir, aim);
+
+		wiiu_aim_delta[PITCH] = WIIU_Norm180(aim[PITCH] - base[PITCH]);
+		wiiu_aim_delta[YAW] = WIIU_Norm180(aim[YAW] - base[YAW]);
+		wiiu_aim_delta[ROLL] = 0.0f;
+	}
+}
+
 static void
 WIIU_WiimoteAim(float frametime)
 {
+	if (wiiu_ptr_mode->value)
+	{
+		/* Leaving camera mode: take its offset out of the view. */
+		cl.viewangles[YAW] -= wiiu_aim_offset[0];
+		cl.viewangles[PITCH] -= wiiu_aim_offset[1];
+		wiiu_aim_offset[0] = wiiu_aim_offset[1] = 0.0f;
+
+		WIIU_FreeAim(frametime);
+		return;
+	}
+
+	/* Camera mode: no free-aim offset. */
+	VectorClear(wiiu_aim_delta);
+	wiiu_reticle[0] = wiiu_reticle[1] = 0.0f;
+	wiiu_reticle_valid = false;
+
 	/* ioQuake3-U turns by queuing mouse counts each frame:
 	   offset * sensitivity * 190, capped at maxdelta, at Quake III's
 	   default 5 * 0.022 = 0.11 degrees per count. The same in degrees
