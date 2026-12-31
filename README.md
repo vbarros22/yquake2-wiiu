@@ -126,19 +126,18 @@ The image is shown on the TV and mirrored to the GamePad.
 
 In the menus the D-pad or the Nunchuk stick moves, A confirms and B goes back. Pointer aiming needs a powered Sensor Bar.
 
-Sideways, moving the pointer turns the view like a mouse, and pointing near the edge of the screen keeps it turning; pointing
-past the edge keeps it turning for half a second more. Up and down follow the pointer directly: point at the middle of the TV to
-look straight ahead, so the view can't run off to the floor or the sky. Tune it in the console:
+Aiming works like ioQuake3-U (Quake III for Wii U), with the same settings and defaults: the view is offset by where you point
+(the middle of the TV is straight ahead), and outside a small dead zone it also keeps turning, faster towards the edge. Tune it
+in the console:
 
 | Setting | Default | What it does |
 |---|---|---|
-| `wiiu_ir_yawrange` | 32 | degrees the view moves when the pointer goes from the middle to a side edge |
-| `wiiu_ir_turnzone` | 0.55 | how far from the middle (0 to 1) the view starts turning on its own |
-| `wiiu_ir_turnspeed` | 130 | turning speed at the side edge, degrees per second |
-| `wiiu_ir_smooth` | 0.5 | smooths the pointer's jitter; 0 is raw |
-| `wiiu_ir_invert` | 0 | 1 inverts up and down |
-| `wiiu_ir_pitchmax` | 50 | up and down follow the pointer: degrees the view looks up or down with the pointer at the top or bottom |
-| `wiiu_ir_reach` | 0.7 | how far the pointer has to go to count as the edge; lower means less wrist movement |
+| `wiimote_pointer_deadzone` | 0.12 | how far from the middle (0 to 1) the view starts turning on its own |
+| `wiimote_pointer_sensitivity` | 0.30 | turning speed |
+| `wiimote_pointer_maxdelta` | 50 | cap on the turning speed |
+| `wiimote_pointer_yawrange` | 50 | degrees the view is offset with the pointer at a side edge |
+| `wiimote_pointer_pitchrange` | 30 | the same, up and down |
+| `wiimote_pointer_invert` | 0 | 1 inverts up and down |
 
 There is no "use" button in Quake II: doors, switches and lifts work when you walk into them, a few when you shoot them.
 In the menus, A confirms and B goes back. Change the bindings in Options → Gamepad; they are saved to `config.cfg`.
