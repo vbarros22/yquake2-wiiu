@@ -112,7 +112,7 @@ The image is shown on the TV and mirrored to the GamePad.
 | Button | Action |
 |---|---|
 | Nunchuk stick | move |
-| Pointer | aim: the view turns while you point away from the middle of the screen, faster towards the edges |
+| Pointer | aim: the view follows the pointer and keeps turning near the edge of the screen |
 | B (trigger) | fire |
 | A | jump |
 | Z | crouch |
@@ -124,8 +124,20 @@ The image is shown on the TV and mirrored to the GamePad.
 | − | help computer |
 | + | menu |
 
-In the menus the D-pad moves, A confirms and B goes back. Pointer aiming needs a powered Sensor Bar. Tune it in the console:
-`wiiu_pointer_deadzone` (0.2), `wiiu_pointer_yawspeed` (220), `wiiu_pointer_pitchspeed` (150) and `wiiu_pointer_invert` (0).
+In the menus the D-pad moves, A confirms and B goes back. Pointer aiming needs a powered Sensor Bar.
+
+Aiming works in two layers: moving the pointer moves the view directly, like a mouse, and while you point near the edge of the
+screen the view keeps turning. Tune it in the console:
+
+| Setting | Default | What it does |
+|---|---|---|
+| `wiiu_ir_yawrange` | 45 | degrees the view moves when the pointer goes from the middle to a side edge |
+| `wiiu_ir_pitchrange` | 30 | the same, up and down |
+| `wiiu_ir_turnzone` | 0.55 | how far from the middle (0 to 1) the view starts turning on its own |
+| `wiiu_ir_turnspeed` | 130 | turning speed at the side edge, degrees per second |
+| `wiiu_ir_pitchspeed` | 70 | the same, up and down |
+| `wiiu_ir_smooth` | 0.5 | smooths the pointer's jitter; 0 is raw |
+| `wiiu_ir_invert` | 0 | 1 inverts up and down |
 
 There is no "use" button in Quake II: doors, switches and lifts work when you walk into them, a few when you shoot them.
 In the menus, A confirms and B goes back. Change the bindings in Options → Gamepad; they are saved to `config.cfg`.
