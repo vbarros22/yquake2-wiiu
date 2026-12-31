@@ -327,20 +327,44 @@ WIIU_WiimoteReleaseAll(wiiu_wiimote_t *w)
 	w->pointer_valid = false;
 }
 
+/* Pointer defaults. With reach 0.7, centre -> edge of the reachable
+   area moves the view about 32 / 0.7 = 46 degrees. */
+#define WIIU_IR_YAWRANGE   "32"
+#define WIIU_IR_PITCHRANGE "22"
+#define WIIU_IR_TURNZONE   "0.55"
+#define WIIU_IR_TURNSPEED  "130"
+#define WIIU_IR_PITCHSPEED "70"
+#define WIIU_IR_SMOOTH     "0.5"
+#define WIIU_IR_REACH      "0.7"
+
+/* Options -> Controls -> Reset defaults. */
+void
+IN_WiiUResetDefaults(void)
+{
+	Cvar_Set("wiiu_ir_yawrange", WIIU_IR_YAWRANGE);
+	Cvar_Set("wiiu_ir_pitchrange", WIIU_IR_PITCHRANGE);
+	Cvar_Set("wiiu_ir_turnzone", WIIU_IR_TURNZONE);
+	Cvar_Set("wiiu_ir_turnspeed", WIIU_IR_TURNSPEED);
+	Cvar_Set("wiiu_ir_pitchspeed", WIIU_IR_PITCHSPEED);
+	Cvar_Set("wiiu_ir_smooth", WIIU_IR_SMOOTH);
+	Cvar_Set("wiiu_ir_invert", "0");
+	Cvar_Set("wiiu_ir_reach", WIIU_IR_REACH);
+}
+
 static void
 WIIU_WiimoteInit(void)
 {
-	wiiu_ir_yawrange = Cvar_Get("wiiu_ir_yawrange", "45", CVAR_ARCHIVE);
-	wiiu_ir_pitchrange = Cvar_Get("wiiu_ir_pitchrange", "30", CVAR_ARCHIVE);
-	wiiu_ir_turnzone = Cvar_Get("wiiu_ir_turnzone", "0.55", CVAR_ARCHIVE);
-	wiiu_ir_turnspeed = Cvar_Get("wiiu_ir_turnspeed", "130", CVAR_ARCHIVE);
-	wiiu_ir_pitchspeed = Cvar_Get("wiiu_ir_pitchspeed", "70", CVAR_ARCHIVE);
-	wiiu_ir_smooth = Cvar_Get("wiiu_ir_smooth", "0.5", CVAR_ARCHIVE);
+	wiiu_ir_yawrange = Cvar_Get("wiiu_ir_yawrange", WIIU_IR_YAWRANGE, CVAR_ARCHIVE);
+	wiiu_ir_pitchrange = Cvar_Get("wiiu_ir_pitchrange", WIIU_IR_PITCHRANGE, CVAR_ARCHIVE);
+	wiiu_ir_turnzone = Cvar_Get("wiiu_ir_turnzone", WIIU_IR_TURNZONE, CVAR_ARCHIVE);
+	wiiu_ir_turnspeed = Cvar_Get("wiiu_ir_turnspeed", WIIU_IR_TURNSPEED, CVAR_ARCHIVE);
+	wiiu_ir_pitchspeed = Cvar_Get("wiiu_ir_pitchspeed", WIIU_IR_PITCHSPEED, CVAR_ARCHIVE);
+	wiiu_ir_smooth = Cvar_Get("wiiu_ir_smooth", WIIU_IR_SMOOTH, CVAR_ARCHIVE);
 	wiiu_ir_invert = Cvar_Get("wiiu_ir_invert", "0", CVAR_ARCHIVE);
 	/* The pointer rarely reaches +-1: the Sensor Bar leaves the IR
 	   camera's view first. Treat this much as the edge, so a relaxed
 	   wrist reaches the turn zone. */
-	wiiu_ir_reach = Cvar_Get("wiiu_ir_reach", "0.6", CVAR_ARCHIVE);
+	wiiu_ir_reach = Cvar_Get("wiiu_ir_reach", WIIU_IR_REACH, CVAR_ARCHIVE);
 
 	if (!wiiu_kpad_ready)
 	{

@@ -834,6 +834,10 @@ extern int time_after_ref;
 
 void Qcommon_Init(int argc, char **argv);
 void Qcommon_ExecConfigs(qboolean addEarlyCmds);
+#ifdef __WIIU__
+extern const char *wiiu_default_binds;
+void IN_WiiUResetDefaults(void);
+#endif
 const char* Qcommon_GetInitialGame(void);
 void Qcommon_Shutdown(void);
 

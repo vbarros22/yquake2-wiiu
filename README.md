@@ -131,14 +131,14 @@ screen the view keeps turning. Pointing past the edge of the TV keeps it turning
 
 | Setting | Default | What it does |
 |---|---|---|
-| `wiiu_ir_yawrange` | 45 | degrees the view moves when the pointer goes from the middle to a side edge |
-| `wiiu_ir_pitchrange` | 30 | the same, up and down |
+| `wiiu_ir_yawrange` | 32 | degrees the view moves when the pointer goes from the middle to a side edge |
+| `wiiu_ir_pitchrange` | 22 | the same, up and down |
 | `wiiu_ir_turnzone` | 0.55 | how far from the middle (0 to 1) the view starts turning on its own |
 | `wiiu_ir_turnspeed` | 130 | turning speed at the side edge, degrees per second |
 | `wiiu_ir_pitchspeed` | 70 | the same, up and down |
 | `wiiu_ir_smooth` | 0.5 | smooths the pointer's jitter; 0 is raw |
 | `wiiu_ir_invert` | 0 | 1 inverts up and down |
-| `wiiu_ir_reach` | 0.6 | how far the pointer has to go to count as the edge; lower means less wrist movement |
+| `wiiu_ir_reach` | 0.7 | how far the pointer has to go to count as the edge; lower means less wrist movement |
 
 There is no "use" button in Quake II: doors, switches and lifts work when you walk into them, a few when you shoot them.
 In the menus, A confirms and B goes back. Change the bindings in Options → Gamepad; they are saved to `config.cfg`.

@@ -224,14 +224,11 @@ Qcommon_Mainloop(void)
 	}
 }
 
-void Qcommon_ExecConfigs(qboolean gameStartUp)
-{
-	Cbuf_AddText("exec default.cfg\n");
-	Cbuf_AddText("exec yq2.cfg\n");
 #ifdef __WIIU__
-	/* default.cfg only binds the keyboard. The saved config.cfg
-	   comes after, so the player's own bindings win. */
-	Cbuf_AddText(
+/* The GamePad's default bindings. Also used by Options -> Controls ->
+   Reset defaults, which would otherwise leave every gamepad button
+   unbound (default.cfg runs unbindall and only binds the keyboard). */
+const char *wiiu_default_binds =
 		"bind TRIG_RIGHT +attack\n"
 		"bind TRIG_LEFT +moveup\n"
 		"bind BTN_SOUTH +moveup\n"
@@ -249,7 +246,17 @@ void Qcommon_ExecConfigs(qboolean gameStartUp)
 		/* Left stick click takes screenshots in Aroma: bound to a
 		   command that does nothing, so the game doesn't print that
 		   the button is unbound on every screenshot. */
-		"bind STICK_LEFT wait\n");
+		"bind STICK_LEFT wait\n";
+#endif
+
+void Qcommon_ExecConfigs(qboolean gameStartUp)
+{
+	Cbuf_AddText("exec default.cfg\n");
+	Cbuf_AddText("exec yq2.cfg\n");
+#ifdef __WIIU__
+	/* default.cfg only binds the keyboard. The saved config.cfg
+	   comes after, so the player's own bindings win. */
+	Cbuf_AddText(wiiu_default_binds);
 #endif
 	Cbuf_AddText("exec config.cfg\n");
 	Cbuf_AddText("exec autoexec.cfg\n");

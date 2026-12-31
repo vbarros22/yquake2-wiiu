@@ -2428,7 +2428,13 @@ ControlsResetDefaultsFunc(void *unused)
 {
 	Cbuf_AddText("exec default.cfg\n");
 	Cbuf_AddText("exec yq2.cfg\n");
+#ifdef __WIIU__
+	Cbuf_AddText(wiiu_default_binds);
+#endif
 	Cbuf_Execute();
+#ifdef __WIIU__
+	IN_WiiUResetDefaults();
+#endif
 
 	ControlsSetMenuItemValues();
 	s_options_oggshuffle_box.curvalue = 0;
