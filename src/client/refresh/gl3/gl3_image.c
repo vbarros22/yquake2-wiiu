@@ -58,12 +58,21 @@ static short scrap_allocated[SCRAP_WIDTH];
 static GLuint gl3_scrap_texnum = 0;
 static unsigned scrap_texels[SCRAP_WIDTH * SCRAP_HEIGHT];
 qboolean gl3_scrap_dirty = false;
+/* Rows changed since the last upload. Only these rows go to the GPU:
+   re-sending the whole 4 MB scrap for each new HUD icon took ~45 ms
+   per icon on the Wii U. */
+static int scrap_uploaded = 0;
+static int scrap_dirty_y0 = SCRAP_HEIGHT;
+static int scrap_dirty_y1 = 0;
 
 void
 GL3_Scrap_Init(void)
 {
 	memset (scrap_allocated, 0, sizeof(scrap_allocated));	// empty
 	memset (scrap_texels, 0, sizeof(scrap_texels));	// transparent
+	scrap_uploaded = 0;
+	scrap_dirty_y0 = SCRAP_HEIGHT;
+	scrap_dirty_y1 = 0;
 
 	glGenTextures(1, &gl3_scrap_texnum);
 }
@@ -122,6 +131,14 @@ GL3_Scrap_AllocBlock(int w, int h, int *x, int *y, const unsigned *pic)
 		k += w - 2; // -2 because of w += 2 above
 	}
 
+	if (*y - 1 < scrap_dirty_y0)
+	{
+		scrap_dirty_y0 = *y - 1;
+	}
+	if (*y - 1 + h > scrap_dirty_y1)
+	{
+		scrap_dirty_y1 = *y - 1 + h;
+	}
 	gl3_scrap_dirty = true;
 
 	return 0;
@@ -342,7 +359,22 @@ GL3_Scrap_Upload(void)
 {
 	GL3_Bind(gl3_scrap_texnum);
 
-	GL3_Upload32(scrap_texels, SCRAP_WIDTH, SCRAP_HEIGHT, false);
+	if (!scrap_uploaded)
+	{
+		GL3_Upload32(scrap_texels, SCRAP_WIDTH, SCRAP_HEIGHT, false);
+		scrap_uploaded = 1;
+	}
+	else if (scrap_dirty_y1 > scrap_dirty_y0)
+	{
+		/* The scrap always has transparent texels, so it was created
+		   with the alpha format; whole rows keep the pointer math simple. */
+		glTexSubImage2D(GL_TEXTURE_2D, 0, 0, scrap_dirty_y0,
+		                SCRAP_WIDTH, scrap_dirty_y1 - scrap_dirty_y0,
+		                GL_RGBA, GL_UNSIGNED_BYTE,
+		                scrap_texels + scrap_dirty_y0 * SCRAP_WIDTH);
+	}
+	scrap_dirty_y0 = SCRAP_HEIGHT;
+	scrap_dirty_y1 = 0;
 
 	if (r_2D_unfiltered->value != 0)
 	{
